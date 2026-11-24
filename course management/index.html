@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f6ef" />
+    <meta
+      name="description"
+      content="A free, interactive golf course map for Durbanville Golf Club."
+    />
+    <title>Durbanville Golf Club — Fairway</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Fairway home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 3.5v24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M17 5.2c4.3 2.8 7.6-1.6 11.1 1.5v9.1c-4.1-3.1-7.5 1.5-11.1-1.2V5.2Z" fill="currentColor" />
+              <path d="M8.2 27.5h15.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span>fairway<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-note"><span class="live-dot"></span> YOUR COURSE COMPANION</div>
+        <a class="topbar-link" href="https://www.openstreetmap.org/?mlat=-33.8374813&mlon=18.6607322#map=16/-33.8374813/18.6607322" target="_blank" rel="noreferrer">
+          Open course map <span aria-hidden="true">↗</span>
+        </a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Enable dark theme">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+          <span class="theme-toggle-label">Dark</span>
+        </button>
+      </header>
+
+      <main class="page">
+        <section class="course-tools" aria-label="Find and open courses">
+          <form id="course-search-form" class="course-search-form">
+            <label for="course-search">Find a golf course</label>
+            <div class="course-search-controls">
+              <input id="course-search" name="course" type="search" placeholder="Course name or location" autocomplete="off" required />
+              <button class="button button-primary" type="submit">Search</button>
+            </div>
+          </form>
+          <div class="course-library">
+            <label for="course-library-select">Saved courses</label>
+            <select id="course-library-select"></select>
+          </div>
+          <div id="course-search-results" class="course-search-results" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="course-heading" aria-labelledby="course-title">
+          <div class="course-heading-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> YOUR COURSE · <span id="course-location">DURBANVILLE, SOUTH AFRICA</span></p>
+            <h1 id="course-title">A better view<br class="mobile-break" /> of every hole.</h1>
+            <p class="course-subtitle">Your round at <strong id="course-name">Durbanville Golf Club</strong>, with the course map and distance to the green in your pocket.</p>
+          </div>
+          <div class="course-badge" aria-label="18-hole course">
+            <span id="course-hole-count-display" class="badge-number">18</span>
+            <span class="badge-caption">HOLES<br />TO EXPLORE</span>
+            <span class="badge-sun" aria-hidden="true"></span>
+          </div>
+        </section>
+
+        <section class="dashboard" aria-label="Golf course guide">
+          <aside class="round-panel">
+            <div class="panel-topline">
+              <span class="eyebrow">YOUR ROUND</span>
+              <span class="course-status"><span class="live-dot"></span><span id="data-status">CONNECTING</span></span>
+            </div>
+            <div class="hole-summary">
+              <div class="hole-kicker">CURRENT HOLE</div>
+              <div class="hole-title"><span id="selected-hole">01</span><span class="hole-title-total">/ <span id="hole-total">18</span></span></div>
+              <div class="hole-location"><span class="pin-mini" aria-hidden="true"></span><span id="hole-label">Loading mapped greens…</span></div>
+            </div>
+            <div class="distance-card">
+              <div class="distance-top">
+                <span class="distance-label">DISTANCE TO PIN</span>
+                <span class="unit-label">METRES</span>
+              </div>
+              <div class="distance-value"><span id="distance-value">—</span><span id="distance-unit">m</span></div>
+              <div class="distance-context" id="distance-context">Set a starting point to measure</div>
+              <div class="distance-rule"><span></span></div>
+              <div class="distance-note"><span class="target-icon" aria-hidden="true">◎</span> Dotted route · segment distances on map</div>
+            </div>
+            <div class="action-row">
+              <button class="button button-primary" id="location-button" type="button">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5v2M10 15.5v2M17.5 10h-2M4.5 10h-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="5.25" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/></svg>
+                <span>Use my location</span>
+              </button>
+              <button class="button button-secondary" id="measure-button" type="button">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 15.5 15.5 3l2 2L5 17.5H3v-2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m11.5 7 1.5 1.5M8.5 10 10 11.5M5.5 13 7 14.5" stroke="currentColor" stroke-width="1.3"/></svg>
+                <span>Set tee / position</span>
+              </button>
+            </div>
+            <button class="save-tee-button" id="save-tee-button" type="button" disabled>
+              <span aria-hidden="true">＋</span><span id="save-tee-label">Save position as hole tee</span>
+            </button>
+            <p id="measure-hint" class="measure-hint" aria-live="polite">Use GPS or tap the map to set your tee box / starting point.</p>
+            <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+          </aside>
+
+          <section class="map-panel" aria-label="Interactive course map">
+            <div class="map-toolbar">
+              <div class="map-title-group">
+                <span class="map-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M10 18s6-5.3 6-10.2a6 6 0 1 0-12 0C4 12.7 10 18 10 18Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="7.5" r="2" stroke="currentColor" stroke-width="1.5"/></svg>
+                </span>
+                <span><strong>Course map</strong><small id="map-course-name">Durbanville Golf Club</small></span>
+              </div>
+              <div class="map-toolbar-controls">
+                <div class="view-modes" role="group" aria-label="Map view">
+                  <button class="view-mode-button view-mode-active" id="overview-mode" type="button" aria-pressed="true">Course</button>
+                  <button class="view-mode-button" id="hole-mode" type="button" aria-pressed="false">Hole <span id="mode-hole-number">01</span></button>
+                </div>
+                <div class="view-modes map-layer-modes" role="group" aria-label="Map imagery">
+                  <button class="view-mode-button view-mode-active" id="street-layer" type="button" aria-pressed="true">Street</button>
+                  <button class="view-mode-button" id="aerial-layer" type="button" aria-pressed="false">Aerial</button>
+                  <button class="view-mode-button" id="older-layer" type="button" aria-pressed="false">Older</button>
+                </div>
+                <select class="archive-version-select" id="archive-version" aria-label="Archived imagery capture" hidden></select>
+                <select class="map-hole-select" id="map-hole-select" aria-label="Select a hole"></select>
+                <button class="map-control map-tee-control" id="map-tee-button" type="button" aria-label="Place tee or position on map" title="Place tee or position on map">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.25" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.75v3M10 15.25v3M1.75 10h3M15.25 10h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/></svg>
+                </button>
+                <button class="map-control" id="recenter-button" type="button" aria-label="Recenter map" title="Recenter map">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 3H3v4M13 3h4v4M17 13v4h-4M7 17H3v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="guided-pin-prompt" id="guided-pin-prompt" aria-live="polite" hidden>
+              <span id="guided-pin-message"></span>
+              <button class="button button-secondary" id="guided-pin-previous" type="button" disabled>Previous</button>
+              <button class="button button-secondary" id="guided-pin-cancel" type="button">Cancel</button>
+            </div>
+            <div id="map" role="application" aria-label="Focused map of the selected Durbanville Golf Club hole"></div>
+            <div class="map-legend" aria-label="Map legend">
+              <span><i class="legend-pin"></i> Selected green</span>
+              <span><i class="legend-start"></i> Tee / position</span>
+              <span><i class="legend-bend"></i> Drag to adjust</span>
+            </div>
+          </section>
+        </section>
+
+        <section class="hole-picker" aria-labelledby="holes-heading">
+          <div class="picker-heading">
+            <div><p class="eyebrow">PICK YOUR HOLE</p><h2 id="holes-heading">Find your next green</h2></div>
+            <div class="picker-tools">
+              <button class="button button-secondary edit-holes-button" id="edit-holes-button" type="button" aria-pressed="false">Edit hole numbers</button>
+              <span id="picker-count" class="picker-count">Loading…</span>
+            </div>
+          </div>
+          <div class="manual-pin-tools">
+            <div class="manual-pin-entry">
+              <label for="manual-pin-hole">Add a green pin</label>
+              <select id="manual-pin-hole" aria-label="Hole number for the pin to add"></select>
+              <button class="button button-secondary" id="manual-pin-button" type="button">Place on map</button>
+            </div>
+            <div class="course-hole-count-setting">
+              <label for="course-hole-count">Course holes</label>
+              <select id="course-hole-count" aria-label="Total holes in this course">
+                <option value="9">9 holes</option>
+                <option value="18" selected>18 holes</option>
+              </select>
+            </div>
+            <span id="manual-pin-hint" aria-live="polite">Choose a hole, then place its green on the map.</span>
+          </div>
+          <div id="hole-list" class="hole-list" aria-label="Select a hole"></div>
+          <p class="source-note"><strong>Map data note.</strong> Set each course to 9 or 18 holes using “Course holes”; this controls the hole selector and available manual pin numbers. Use the hole dropdown by the map controls to switch holes quickly or start placing a missing pin directly. A course with no mapped greens opens guided pin setup: tap each green in order, use “Previous” to undo the last one, or “Cancel” to stop. Use “Edit hole numbers” to correct numbering or delete a pin placement with the × button; deleted mapped pins stay hidden for that course, while manually placed pins are removed from its saved data. Use “Aerial” or “Older” above the map to locate greens. Hole view hides other golf-course features, but street names are part of the Street map tiles and cannot be hidden on their own; aerial layers have no street labels but may have clouds or other image-quality issues. GPS follows your position and initially selects the nearest mapped green; tee-box locations aren’t available in the map data. Use the map target button or set a tee with GPS, then use “Save position as hole tee” to remember it on this device; saved tees load when you select that hole. Hole view turns the starting point toward the bottom of the map. Drag or tap the dotted route to add a bend; segment labels stay near the bend, and distances are shown in metres. These are straight-line estimates, not playing distances.</p>
+        </section>
+
+        <footer class="footer">
+          <span>Made for the walk from tee to green.</span>
+          <span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></span>
+        </footer>
+      </main>
+    </div>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
