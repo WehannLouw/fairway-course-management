@@ -92,6 +92,95 @@ const map = L.map("map", {
   touchRotate: false,
 }).setView(DEFAULT_COURSE.center, 16);
 L.control.zoom({ position: "bottomright" }).addTo(map);
+const windIndicator = (() => {
+  const control = L.control({ position: "topright" });
+  let button;
+  let arrow;
+  let reading;
+  let direction;
+  let gust;
+  let updated;
+  let windDirectionDegrees = null;
+
+  control.onAdd = () => {
+    const container = L.DomUtil.create("div", "leaflet-control wind-indicator");
+    button = L.DomUtil.create("button", "wind-indicator-button", container);
+    button.type = "button";
+    button.setAttribute("aria-live", "polite");
+    button.setAttribute("aria-label", "Loading course wind estimate");
+    button.title = "Nearby Open-Meteo model estimate, not an on-course sensor. Tap to refresh.";
+    arrow = L.DomUtil.create("span", "wind-indicator-arrow", button);
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "↑";
+    const details = L.DomUtil.create("span", "wind-indicator-details", button);
+    reading = L.DomUtil.create("span", "wind-indicator-reading", details);
+    direction = L.DomUtil.create("span", "wind-indicator-direction", details);
+    gust = L.DomUtil.create("span", "wind-indicator-gust", details);
+    updated = L.DomUtil.create("span", "wind-indicator-updated", details);
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.on(button, "click", () => {
+      void refreshWindData(windCoordinates(), true);
+    });
+    return container;
+  };
+  control.addTo(map);
+
+  return {
+    showLoading() {
+      windDirectionDegrees = null;
+      button.setAttribute("aria-label", "Loading nearby wind estimate");
+      reading.textContent = "Loading wind";
+      direction.textContent = "";
+      gust.textContent = "";
+      updated.textContent = "";
+      arrow.style.transform = "";
+    },
+    showUnavailable() {
+      windDirectionDegrees = null;
+      button.setAttribute("aria-label", "Wind estimate unavailable. Tap to retry.");
+      reading.textContent = "Wind unavailable";
+      direction.textContent = "";
+      gust.textContent = "";
+      updated.textContent = "Tap to retry";
+      arrow.style.transform = "";
+    },
+    show(data) {
+      const speed = data.current.wind_speed_10m;
+      const degrees = data.current.wind_direction_10m;
+      const gusts = data.current.wind_gusts_10m;
+      if (
+        !Number.isFinite(speed) || speed < 0 ||
+        !Number.isFinite(degrees) || degrees < 0 || degrees > 360
+      ) {
+        throw new Error("Weather service returned invalid wind values");
+      }
+      const cardinal = windCardinalDirection(degrees);
+      const hasGusts = Number.isFinite(gusts) && gusts >= 0;
+      const gustText = hasGusts
+        ? `, gusts ${Math.round(gusts)} kilometers per hour`
+        : "";
+      const time = typeof data.current.time === "string" ? data.current.time : "unknown";
+      const timezone = typeof data.timezone === "string" ? data.timezone : "course local time";
+      button.setAttribute(
+        "aria-label",
+        `Wind from ${cardinal}, ${Math.round(speed)} kilometers per hour${gustText}. Model time ${time}, ${timezone}.`,
+      );
+      reading.textContent = `${Math.round(speed)} km/h`;
+      direction.textContent = `from ${cardinal}`;
+      gust.textContent = hasGusts ? `Gusts ${Math.round(gusts)} km/h` : "";
+      updated.textContent = `Updated ${time.slice(11, 16)}`;
+      windDirectionDegrees = degrees;
+      this.updateMapBearing(map.getBearing());
+      button.title = `Nearby Open-Meteo model estimate, not an on-course sensor. Updated ${time} (${timezone}). Tap to refresh.`;
+    },
+    updateMapBearing(bearing) {
+      if (windDirectionDegrees === null) return;
+      const screenDirection = (windDirectionDegrees + bearing + 360) % 360;
+      arrow.style.transform = `rotate(${screenDirection}deg)`;
+    },
+  };
+})();
+map.on("rotate", () => windIndicator.updateMapBearing(map.getBearing()));
 
 const elements = {
   dataStatus: document.querySelector("#data-status"),
@@ -165,6 +254,48 @@ function openCustomSelect(control) {
   }
   control.menu.replaceChildren();
   for (const option of control.select.options) {
+    if (control.select === elements.courseLibrarySelect) {
+      const row = document.createElement("div");
+      row.className = "custom-select-course-row";
+      row.setAttribute("role", "group");
+      const courseOption = document.createElement("button");
+      courseOption.type = "button";
+      courseOption.className = "custom-select-option";
+      courseOption.setAttribute("role", "option");
+      courseOption.setAttribute("aria-selected", String(option.selected));
+      courseOption.textContent = option.textContent;
+      courseOption.addEventListener("click", () => {
+        control.select.value = option.value;
+        control.select.dispatchEvent(new Event("change", { bubbles: true }));
+        syncCustomSelect(control.select);
+        closeCustomSelect(control, true);
+      });
+      courseOption.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeCustomSelect(control, true);
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const options = [...control.menu.querySelectorAll(".custom-select-option:not(:disabled)")];
+          const index = options.indexOf(courseOption);
+          options[(index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length]?.focus();
+        }
+      });
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "custom-select-delete";
+      deleteButton.textContent = "Delete";
+      deleteButton.setAttribute("aria-label", `Delete ${option.textContent}`);
+      deleteButton.disabled = control.select.options.length <= 1;
+      if (deleteButton.disabled) deleteButton.title = "At least one saved course must remain";
+      deleteButton.addEventListener("click", () => {
+        if (deleteCourse(option.value)) closeCustomSelect(control, true);
+      });
+      row.append(courseOption, deleteButton);
+      control.menu.append(row);
+      continue;
+    }
+
     const item = document.createElement("button");
     item.type = "button";
     item.className = "custom-select-option";
@@ -274,6 +405,7 @@ let boundaryLayers = [];
 let hazardLayers = [];
 let pinMarkers = [];
 let selectedIndex = 0;
+let manualHoleSelection = false;
 let mapMode = "overview";
 let origin = null;
 let userMarker = null;
@@ -290,6 +422,11 @@ let nativeWatchId = null;
 let nativeWatchToken = 0;
 let nativeWatchStarting = false;
 let gpsFixReceived = false;
+let windRequestId = 0;
+let windAbortController = null;
+let windLastRequestedCoordinates = null;
+let windLastRequestedAt = 0;
+let gpsWindLocationRequested = false;
 let currentTheme = loadTheme();
 let currentMapLayer = loadMapLayer();
 let selectedWaybackVersion = loadWaybackVersion();
@@ -298,6 +435,7 @@ let activeBaseLayer = null;
 let courseLibrary = loadCourseLibrary();
 let currentCourse = courseLibrary.find((course) => course.id === getActiveCourseId()) ||
   courseLibrary.find((course) => course.id === DEFAULT_COURSE.id) ||
+  courseLibrary[0] ||
   createDefaultCourse();
 let pinNumbers = new Map(
   Object.entries(currentCourse.pinNumbers || {}).map(([id, number]) => [Number(id), number]),
@@ -488,9 +626,6 @@ function loadCourseLibrary() {
           (!course.data || Array.isArray(course.data.elements)),
       )
       : [];
-    if (!courses.some((course) => course.id === DEFAULT_COURSE.id)) {
-      courses.unshift(createDefaultCourse());
-    }
     return courses.length ? courses : [createDefaultCourse()];
   } catch (error) {
     console.warn("Could not read the saved course library.", error);
@@ -547,6 +682,35 @@ function renderCourseLibrary() {
       elements.courseLibrarySelect.append(option);
     });
   syncCustomSelect(elements.courseLibrarySelect);
+}
+
+function deleteCourse(courseId) {
+  const course = courseLibrary.find((savedCourse) => savedCourse.id === courseId);
+  if (!course) return false;
+  if (courseLibrary.length <= 1) {
+    showNotice("At least one saved course must remain in your course library.", "warning");
+    return false;
+  }
+  if (!window.confirm(`Delete "${course.name}" from saved courses? Its saved pins and tee positions will also be removed.`)) {
+    return false;
+  }
+
+  const previousLibrary = courseLibrary;
+  courseLibrary = courseLibrary.filter((savedCourse) => savedCourse.id !== courseId);
+  if (!saveCourseLibrary()) {
+    courseLibrary = previousLibrary;
+    renderCourseLibrary();
+    return false;
+  }
+
+  if (currentCourse.id === courseId) {
+    const nextCourse = courseLibrary.slice().sort((a, b) => a.name.localeCompare(b.name))[0];
+    activateCourse(nextCourse);
+  } else {
+    renderCourseLibrary();
+  }
+  showNotice(`Deleted ${course.name} from saved courses.`, "info");
+  return true;
 }
 
 function updateCourseLabels() {
@@ -847,7 +1011,27 @@ function focusSelectedHole(animate = true) {
   if (!pin) return;
   orientHoleView(false);
   map.stop();
-  map.flyTo(pin.coordinates, holeFocusZoom(), { animate, duration: 0.55 });
+  const points = [pin.coordinates, ...(origin ? [origin.coordinates] : []), ...(waypoint ? [waypoint] : [])];
+  if (points.length === 1) {
+    map.flyTo(pin.coordinates, holeFocusZoom(), { animate, duration: 0.55 });
+    return;
+  }
+  map.fitBounds(L.latLngBounds(points).pad(0.18), {
+    padding: [55, 55],
+    maxZoom: holeFocusZoom(),
+    animate,
+  });
+}
+
+function selectedHoleRouteIsVisible() {
+  const pin = selectedPin();
+  if (!pin) return false;
+  const visibleBounds = map.getBounds().pad(-0.12);
+  return (
+    visibleBounds.contains(pin.coordinates) &&
+    (!origin || visibleBounds.contains(origin.coordinates)) &&
+    (!waypoint || visibleBounds.contains(waypoint))
+  );
 }
 
 function setMapMode(mode, animate = true, focus = true) {
@@ -913,8 +1097,15 @@ function updateSelectedHole() {
   });
 }
 
-function selectHole(index, shouldPan = true, fromGps = false, focus = true) {
+function selectHole(
+  index,
+  shouldPan = true,
+  fromGps = false,
+  focus = true,
+  lockToSelection = !fromGps && shouldPan && focus,
+) {
   if (!pins[index]) return;
+  if (lockToSelection) manualHoleSelection = true;
   if (!fromGps && guidedPinPlacement && pins[index].number !== guidedPinHole) {
     stopManualPinPlacement();
   }
@@ -1531,6 +1722,8 @@ function activateCourse(course) {
   stopManualPinPlacement();
   cancelTeePlacement();
   currentCourse = course;
+  gpsWindLocationRequested = false;
+  windLastRequestedCoordinates = null;
   pinNumbers = new Map(
     Object.entries(course.pinNumbers || {}).map(([id, number]) => [Number(id), number]),
   );
@@ -1538,6 +1731,7 @@ function activateCourse(course) {
     Object.entries(course.teePositions || {}).map(([hole, coordinates]) => [Number(hole), coordinates]),
   );
   selectedIndex = 0;
+  manualHoleSelection = false;
   waypoint = null;
   origin = null;
   if (userMarker) map.removeLayer(userMarker);
@@ -1557,6 +1751,7 @@ function activateCourse(course) {
     showNotice("Could not remember the selected course in browser storage.", "error");
   }
   map.setView(course.center, 16);
+  void refreshWindData(course.center, true);
   setMapMode("overview", false);
   renderCourseData(course.data || { elements: [] });
   elements.dataStatus.textContent = course.data ? "SAVED MAP DATA" : "LOADING PINS";
@@ -1583,12 +1778,19 @@ async function searchCourses(query) {
   const results = await response.json();
   if (!Array.isArray(results)) throw new Error("Course search returned an unexpected response");
   return results
-    .filter((result) =>
-      Array.isArray(result.boundingbox) &&
-      result.boundingbox.length === 4 &&
-      (result.class === "leisure" && result.type === "golf_course" ||
-        /golf course|golf club|country club/i.test(result.display_name || "")),
-    )
+    .filter((result) => {
+      const category = result.category || result.class;
+      const name = result.name || result.display_name?.split(",")[0] || "";
+      const isGolfCourse = category === "leisure" && result.type === "golf_course";
+      const hasGolfCourseName = /golf course|golf club|country club/i.test(
+        `${name} ${result.display_name || ""}`,
+      );
+      return (
+        Array.isArray(result.boundingbox) &&
+        result.boundingbox.length === 4 &&
+        (isGolfCourse || hasGolfCourseName)
+      );
+    })
     .map((result) => {
       const [south, north, west, east] = result.boundingbox.map(Number);
       const name = result.name || result.display_name.split(",")[0];
@@ -1746,6 +1948,13 @@ function setOrigin(coordinates, label, focus = true, type = "location", holeNumb
   }
 }
 
+function updateLocationButton(label, active = false) {
+  elements.locationButton.querySelector("span").textContent = label;
+  elements.locationButton.setAttribute("aria-label", label);
+  elements.locationButton.title = label;
+  elements.locationButton.classList.toggle("map-gps-active", active);
+}
+
 elements.locationButton.addEventListener("click", async () => {
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
   if (!isNativeAndroid && !navigator.geolocation) {
@@ -1758,7 +1967,7 @@ elements.locationButton.addEventListener("click", async () => {
     return;
   }
 
-  elements.locationButton.querySelector("span").textContent = "Finding you…";
+  updateLocationButton("Finding you…", true);
   if (isNativeAndroid) {
     const requestToken = ++nativeWatchToken;
     nativeWatchStarting = true;
@@ -1928,32 +2137,45 @@ function stopLocationWatch() {
     });
   }
   gpsFixReceived = false;
-  elements.locationButton.querySelector("span").textContent = "Use my location";
+  updateLocationButton("Use my location");
 }
 
 function handleLocationPosition(position) {
   const coordinates = [position.coords.latitude, position.coords.longitude];
   setOrigin(coordinates, "Your GPS location", false, "gps");
   if (isNearCourse(coordinates) && pins.length) {
-    const previousIndex = selectedIndex;
-    const nearest = nearestPinIndex(coordinates);
-    const currentDistance = distanceBetween(coordinates, selectedPin().coordinates);
-    const nearestDistance = distanceBetween(coordinates, pins[nearest].coordinates);
-    if (!gpsFixReceived || nearest === selectedIndex || nearestDistance + 25 < currentDistance) {
-      selectHole(nearest, false, true);
-    }
-    if (!gpsFixReceived || previousIndex !== selectedIndex) {
-      focusSelectedHole();
+    if (!gpsWindLocationRequested) {
+      gpsWindLocationRequested = true;
+      void refreshWindData(coordinates, true);
     } else {
+      void refreshWindData(coordinates);
+    }
+    if (manualHoleSelection) {
       orientHoleView(false);
-      map.panInside(coordinates, { padding: [70, 70], animate: true });
+      if (!gpsFixReceived || !selectedHoleRouteIsVisible()) {
+        focusSelectedHole(!gpsFixReceived);
+      }
+    } else {
+      const previousIndex = selectedIndex;
+      const nearest = nearestPinIndex(coordinates);
+      const currentDistance = distanceBetween(coordinates, selectedPin().coordinates);
+      const nearestDistance = distanceBetween(coordinates, pins[nearest].coordinates);
+      if (!gpsFixReceived || nearest === selectedIndex || nearestDistance + 25 < currentDistance) {
+        selectHole(nearest, false, true);
+      }
+      if (!gpsFixReceived || previousIndex !== selectedIndex) {
+        focusSelectedHole();
+      } else {
+        orientHoleView(false);
+        if (!selectedHoleRouteIsVisible()) focusSelectedHole(false);
+      }
     }
     hideNotice();
   } else {
     showNotice("GPS is updating. Move onto the course or choose a hole to focus the map.", "info");
   }
   gpsFixReceived = true;
-  elements.locationButton.querySelector("span").textContent = "Stop GPS";
+  updateLocationButton("Stop GPS", true);
 }
 
 function isNearCourse(coordinates) {
@@ -1968,9 +2190,66 @@ function isNearCourse(coordinates) {
   );
 }
 
+function windCoordinates() {
+  return origin?.type === "gps" && isNearCourse(origin.coordinates)
+    ? origin.coordinates
+    : currentCourse.center;
+}
+
+function windCardinalDirection(degrees) {
+  const directions = [
+    "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+  ];
+  return directions[Math.round((degrees % 360) / 22.5) % directions.length];
+}
+
+async function refreshWindData(coordinates, force = false) {
+  const now = Date.now();
+  const movedMeters = windLastRequestedCoordinates
+    ? distanceBetween(coordinates, windLastRequestedCoordinates)
+    : Number.POSITIVE_INFINITY;
+  if (!force && movedMeters < 1_000 && now - windLastRequestedAt < 10 * 60 * 1_000) {
+    return;
+  }
+
+  if (windAbortController) windAbortController.abort();
+  const controller = new AbortController();
+  windAbortController = controller;
+  const requestId = ++windRequestId;
+  windLastRequestedCoordinates = coordinates;
+  windLastRequestedAt = now;
+  windIndicator.showLoading();
+
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", String(coordinates[0]));
+  url.searchParams.set("longitude", String(coordinates[1]));
+  url.searchParams.set("current", "wind_speed_10m,wind_direction_10m,wind_gusts_10m");
+  url.searchParams.set("wind_speed_unit", "kmh");
+  url.searchParams.set("timezone", "auto");
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Wind service returned HTTP ${response.status}`);
+    const data = await response.json();
+    if (!data || !data.current) throw new Error("Wind service returned no current conditions");
+    if (requestId === windRequestId) windIndicator.show(data);
+  } catch (error) {
+    if (requestId !== windRequestId) return;
+    console.warn("Could not load the current wind estimate.", error);
+    windIndicator.showUnavailable();
+  } finally {
+    window.clearTimeout(timeout);
+    if (requestId === windRequestId) windAbortController = null;
+  }
+}
+
 applyTheme(currentTheme);
 void applyMapLayer(currentMapLayer);
 updateCourseLabels();
 renderCourseLibrary();
 activateCourse(currentCourse);
+window.setInterval(() => {
+  void refreshWindData(windCoordinates());
+}, 10 * 60 * 1_000);
 window.setTimeout(() => map.invalidateSize(), 200);

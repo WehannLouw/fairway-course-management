@@ -180,6 +180,24 @@ button { color: inherit; }
 .custom-select-option:focus-visible { outline: none; background: #f1f5ee; }
 .custom-select-option[aria-selected="true"] { background: #eaf0e7; color: #214c37; font-weight: 700; }
 .custom-select-option:disabled { opacity: .45; cursor: not-allowed; }
+.custom-select-course-row { display: flex; align-items: center; gap: 4px; }
+.custom-select-course-row .custom-select-option { flex: 1 1 auto; min-width: 0; }
+.custom-select-delete {
+  min-height: 34px;
+  flex: 0 0 auto;
+  padding: 0 8px;
+  border: 1px solid #f0d7d1;
+  border-radius: 6px;
+  background: #fff8f6;
+  color: #9a5145;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+}
+.custom-select-delete:hover:not(:disabled) { border-color: #d7a29a; background: #fbece8; }
+.custom-select-delete:focus-visible { outline: 2px solid rgba(195, 106, 91, .4); outline-offset: 2px; }
+.custom-select-delete:disabled { opacity: .45; cursor: not-allowed; }
 .custom-select-course { width: 100%; }
 .course-library .custom-select-trigger { width: 100%; height: 38px; font-size: 11px; }
 .custom-select-archive .custom-select-trigger { max-width: 125px; }
@@ -284,6 +302,18 @@ h1 { max-width: 660px; margin: 15px 0 10px; font-size: clamp(36px, 4.3vw, 57px);
 .map-control:hover { border-color: #b9c5b4; color: var(--forest); }
 .map-control-active { border-color: #c3905c; background: #fff9f0; color: #966638; }
 .map-control svg { width: 16px; height: 16px; }
+.leaflet-control.wind-indicator { border: 0; background: transparent; box-shadow: none; }
+.wind-indicator-button { min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(33,76,55,.16); border-radius: 7px; background: rgba(255,255,255,.96); box-shadow: 0 2px 9px rgba(30,50,37,.18); color: #214c37; cursor: pointer; text-align: left; }
+.wind-indicator-button:focus-visible { outline: 2px solid #688765; outline-offset: 2px; }
+.wind-indicator-arrow { width: 26px; height: 26px; display: grid; flex: 0 0 26px; place-items: center; border-radius: 50%; background: #edf4e9; font-size: 19px; font-weight: 700; line-height: 1; }
+.wind-indicator-details { display: grid; gap: 2px; }
+.wind-indicator-reading { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.wind-indicator-direction { color: #61735d; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.wind-indicator-gust { color: #61735d; font-size: 9px; white-space: nowrap; }
+.wind-indicator-updated { color: #879187; font-size: 8px; white-space: nowrap; }
+.map-gps-control { flex: 0 0 32px; }
+.map-gps-control.map-gps-active { border-color: #9caf92; background: #edf4e9; color: #214c37; }
+.map-gps-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .guided-pin-prompt { min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid #e8eae2; background: #f7f8f4; color: #526553; font-size: 10px; }
 .guided-pin-prompt[hidden] { display: none; }
 .guided-pin-prompt > span { flex: 1; font-weight: 600; }
@@ -537,6 +567,8 @@ html[data-theme="dark"] .custom-select-option { color: #dce8dc; }
 html[data-theme="dark"] .custom-select-option:hover,
 html[data-theme="dark"] .custom-select-option:focus-visible { background: #29362c; }
 html[data-theme="dark"] .custom-select-option[aria-selected="true"] { background: #344238; color: #dce8dc; }
+html[data-theme="dark"] .custom-select-delete { border-color: #64433e; background: #392825; color: #e6aaa0; }
+html[data-theme="dark"] .custom-select-delete:hover:not(:disabled) { border-color: #9a5d53; background: #49302b; }
 
 html[data-theme="dark"] .topbar-note,
 html[data-theme="dark"] .course-subtitle,
@@ -599,7 +631,13 @@ html[data-theme="dark"] .map-control {
   color: #d1ddd1;
 }
 html[data-theme="dark"] .map-control-active { border-color: #8d744f; background: #352f22; color: #e2c99a; }
+html[data-theme="dark"] .map-gps-control.map-gps-active { border-color: #66876a; background: #304b36; color: #dce8dc; }
 html[data-theme="dark"] .guided-pin-prompt { border-color: #354037; background: #222d25; color: #d1ddd1; }
+html[data-theme="dark"] .wind-indicator-button { border-color: rgba(220,232,220,.2); background: rgba(29,38,32,.96); color: #dce8dc; }
+html[data-theme="dark"] .wind-indicator-arrow { background: #304b36; }
+html[data-theme="dark"] .wind-indicator-direction,
+html[data-theme="dark"] .wind-indicator-gust,
+html[data-theme="dark"] .wind-indicator-updated { color: #a0aaa1; }
 
 html[data-theme="dark"] .button-primary {
   border-color: #47634b;
